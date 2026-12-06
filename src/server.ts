@@ -2,6 +2,8 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { isHttpsRequest, securityHeaders } from "./lib/security-headers";
+import { checkEnv, describeEnvProblems } from "./lib/server/env-check";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -18,6 +20,8 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
+const errorHtml = () => renderErrorPage({ dev: import.meta.env.DEV });
+
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
@@ -29,7 +33,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   if (!isH3SwallowedErrorBody(body)) return response;
 
   console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(renderErrorPage(), {
+  return new Response(errorHtml(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -44,60 +48,35 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Security-Header (Audit M5/N1)
-// ---------------------------------------------------------------------------
-
-/** Ursprung der Supabase-Instanz für die Content-Security-Policy (connect-src). */
-function supabaseOrigins(): string[] {
-  const raw =
-    (typeof process !== "undefined"
-      ? process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
-      : undefined) ?? "";
-  try {
-    const url = new URL(raw);
-    const ws = url.protocol === "https:" ? "wss:" : "ws:";
-    return [url.origin, `${ws}//${url.host}`];
-  } catch {
-    // Fallback: gehostetes Supabase (*.supabase.co)
-    return ["https://*.supabase.co", "wss://*.supabase.co"];
-  }
-}
-
-function buildCsp(): string {
-  const connect = ["'self'", ...supabaseOrigins()].join(" ");
-  return [
-    "default-src 'self'",
-    // TanStack Start (SSR) setzt Inline-Skripte für die Hydration ein -> 'unsafe-inline' nötig.
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    // Bilder: eigene, Datenschutz-Uploads (Supabase Storage) und https-Quellen für Inserate-Fotos.
-    "img-src 'self' data: blob: https:",
-    `connect-src ${connect}`,
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-    // Nur in Produktion: lokal (http://localhost) würde das die Entwicklung stören.
-    ...(import.meta.env.PROD ? ["upgrade-insecure-requests"] : []),
-  ].join("; ");
+/** Einmal pro Serverstart: fehlende oder noch nicht ausgefüllte Einstellungen verständlich ins Terminal schreiben. */
+let envChecked = false;
+function logEnvProblemsOnce(): void {
+  if (envChecked || typeof process === "undefined") return;
+  envChecked = true;
+  const lines = describeEnvProblems(checkEnv(process.env));
+  if (lines.length > 0) console.warn(`[Einrichtung]\n  ${lines.join("\n  ")}`);
 }
 
 /**
- * Setzt die Standard-Sicherheitsheader. Setzt CSP_MODE=report-only in der Umgebung, wird die CSP
- * nur gemeldet statt erzwungen (zum vorsichtigen Einführen, falls etwas blockiert wird).
+ * Setzt die Standard-Sicherheitsheader (siehe src/lib/security-headers.ts). Setzt CSP_MODE=report-only
+ * in der Umgebung, wird die CSP nur gemeldet statt erzwungen (zum vorsichtigen Einführen).
  */
-function withSecurityHeaders(response: Response): Response {
+function withSecurityHeaders(response: Response, request: Request): Response {
   if (response.status === 101) return response; // WebSocket-Upgrade nicht anfassen
+  const url = new URL(request.url);
+  const env = typeof process !== "undefined" ? process.env : ({} as Record<string, string | undefined>);
+  const wanted = securityHeaders({
+    pathname: url.pathname,
+    isHttps: isHttpsRequest(url.protocol, request.headers.get("x-forwarded-proto")),
+    supabaseUrl: env.SUPABASE_URL || env.VITE_SUPABASE_URL,
+    reportOnly: env.CSP_MODE === "report-only",
+  });
   const headers = new Headers(response.headers);
-  const reportOnly = typeof process !== "undefined" && process.env.CSP_MODE === "report-only";
-  headers.set(reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy", buildCsp());
-  headers.set("Strict-Transport-Security", "max-age=31536000");
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
-  if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  for (const [name, value] of Object.entries(wanted)) {
+    if (name === "Referrer-Policy" && headers.has(name)) continue; // bewusst gesetzte Werte behalten
+    headers.set(name, value);
+  }
+  if (!("X-Frame-Options" in wanted)) headers.delete("X-Frame-Options");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -107,18 +86,20 @@ function withSecurityHeaders(response: Response): Response {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    logEnvProblemsOnce();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request);
     } catch (error) {
       // Nur serverseitig loggen: Details (Pfade, Stacktrace) gehören nicht zum Client.
       console.error(error);
       return withSecurityHeaders(
-        new Response(renderErrorPage(), {
+        new Response(errorHtml(), {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
         }),
+        request,
       );
     }
   },

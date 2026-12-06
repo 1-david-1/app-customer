@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
@@ -22,7 +22,17 @@ import { nitro } from "nitro/vite";
 // - TanStack devtools auto-injection, custom error-logger plugins, and sandbox
 //   port/host detection. Add @tanstack/react-router-devtools yourself if you want
 //   a dev overlay; a plain `vite dev` on the default port works fine without it.
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => {
+  // Server-Code liest process.env. Vite lädt .env nur in import.meta.env (und dort nur Variablen mit VITE_),
+  // sodass SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, CRON_SECRET usw. den Server sonst nicht erreichen.
+  // Schon gesetzte Variablen (z. B. vom Hosting) haben Vorrang.
+  for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), ""))) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+
+  return {
+  // Fester Port, passend zu PUBLIC_SITE_URL=http://localhost:3000 in .env.example (Links in Einladungen und E-Mails).
+  server: { port: 3000 },
   resolve: {
     dedupe: ["react", "react-dom"],
   },
@@ -35,4 +45,5 @@ export default defineConfig(({ command }) => ({
     viteReact(),
     ...(command === "build" ? [nitro({ preset: "cloudflare-module" })] : []),
   ],
-}));
+  };
+});
