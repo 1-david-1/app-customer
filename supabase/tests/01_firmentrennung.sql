@@ -8,6 +8,17 @@ BEGIN
 END $$;
 GRANT EXECUTE ON FUNCTION public.zz_check(text, boolean) TO authenticated;
 
+-- Meldet einen Nutzer an. Setzt beide Schreibweisen der Identität: die alte (request.jwt.claim.sub) und die
+-- JSON-Form (request.jwt.claims). Je nach Version liest auth.uid() die eine oder die andere.
+CREATE FUNCTION public.zz_login(uid uuid) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', uid::text, false);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', false);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false);
+END $$;
+GRANT EXECUTE ON FUNCTION public.zz_login(uuid) TO authenticated;
+
 INSERT INTO auth.users (id, email) VALUES
   ('10000000-0000-0000-0000-00000000000a', 'a@firma-a.de'),
   ('10000000-0000-0000-0000-00000000000b', 'b@firma-b.de'),
@@ -52,7 +63,7 @@ END $$;
 
 -- ===== Admin von Firma A =====
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-00000000000a', false);
+SELECT public.zz_login('10000000-0000-0000-0000-00000000000a');
 
 DO $$
 DECLARE n int;
@@ -147,7 +158,7 @@ BEGIN
 END $$;
 
 -- ===== Betreiber (ohne Firma) =====
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-00000000000c', false);
+SELECT public.zz_login('10000000-0000-0000-0000-00000000000c');
 
 DO $$
 DECLARE n int;
@@ -163,7 +174,7 @@ BEGIN
 END $$;
 
 -- ===== Fremder Nutzer ohne Firma und ohne Betreiberrechte =====
-SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-0000000000ff', false);
+SELECT public.zz_login('10000000-0000-0000-0000-0000000000ff');
 
 DO $$
 DECLARE n int;

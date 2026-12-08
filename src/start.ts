@@ -1,6 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
-import { renderErrorPage } from "./lib/error-page";
+import { describeError, renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -11,7 +11,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
       throw error;
     }
     console.error(error);
-    return new Response(renderErrorPage({ dev: import.meta.env.DEV }), {
+    return new Response(renderErrorPage({ dev: import.meta.env.DEV, detail: describeError(error) }), {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
     });

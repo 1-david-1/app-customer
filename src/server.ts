@@ -1,7 +1,7 @@
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import { describeError, renderErrorPage } from "./lib/error-page";
 import { isHttpsRequest, securityHeaders } from "./lib/security-headers";
 import { checkEnv, describeEnvProblems } from "./lib/server/env-check";
 
@@ -20,7 +20,7 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-const errorHtml = () => renderErrorPage({ dev: import.meta.env.DEV });
+const errorHtml = (detail?: string) => renderErrorPage({ dev: import.meta.env.DEV, detail });
 
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
@@ -32,8 +32,9 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
-  return new Response(errorHtml(), {
+  const captured = consumeLastCapturedError();
+  console.error(captured ?? new Error(`h3 swallowed SSR error: ${body}`));
+  return new Response(errorHtml(captured ? describeError(captured) : body), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
@@ -95,7 +96,7 @@ export default {
       // Nur serverseitig loggen: Details (Pfade, Stacktrace) gehören nicht zum Client.
       console.error(error);
       return withSecurityHeaders(
-        new Response(errorHtml(), {
+        new Response(errorHtml(describeError(error)), {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8" },
         }),
