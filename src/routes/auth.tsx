@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
+import { clientConfigProblem } from "@/lib/client-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +77,11 @@ function AuthPage() {
   }
 
   const linkExpired = mode === "set-password" && !authLoading && !user;
+  // Fehlen die VITE_-Angaben beim Bauen, kann der Browser Supabase nicht erreichen: das soll sofort sichtbar sein.
+  const configProblem = clientConfigProblem({
+    url: import.meta.env.VITE_SUPABASE_URL,
+    key: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  });
   const title = mode === "login" ? "Anmelden" : mode === "forgot" ? "Passwort vergessen" : "Passwort festlegen";
 
   return (
@@ -87,6 +93,11 @@ function AuthPage() {
           <p className="text-sm text-muted-foreground">{BRAND_TAGLINE}</p>
         </div>
 
+        {configProblem && (
+          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            {configProblem}
+          </p>
+        )}
         {linkExpired && (
           <p role="alert" className="text-sm text-destructive">
             Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte fordere über „Passwort vergessen“ einen neuen an.

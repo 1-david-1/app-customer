@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeError, renderErrorPage } from "@/lib/error-page";
+import { describeError, errorPageOptions, renderErrorPage } from "@/lib/error-page";
 
 describe("renderErrorPage", () => {
   it("ist deutsch und enthält keinen englischen Standardtext mehr", () => {
@@ -51,6 +51,42 @@ describe("describeError", () => {
   });
   it("Datenbankfehler-Objekte zeigen Code und Meldung", () => {
     expect(describeError({ code: "42P01", message: 'relation "companies" does not exist' })).toContain("42P01");
+  });
+});
+
+describe("errorPageOptions (Schalter SHOW_ERROR_DETAILS für den Betrieb, z. B. Cloudflare)", () => {
+  const boom = new Error("kaputt");
+  it("Entwicklung: Details an", () => {
+    const o = errorPageOptions({ dev: true, switchValue: undefined }, boom);
+    expect(o).toMatchObject({ dev: true, debug: false });
+    expect(o.detail).toContain("kaputt");
+  });
+  it("Betrieb ohne Schalter: nie Details", () => {
+    const o = errorPageOptions({ dev: false, switchValue: undefined }, boom);
+    expect(o).toEqual({ dev: false, debug: false });
+  });
+  it("Betrieb mit SHOW_ERROR_DETAILS=1: Details an", () => {
+    const o = errorPageOptions({ dev: false, switchValue: "1" }, boom);
+    expect(o).toMatchObject({ dev: false, debug: true });
+    expect(o.detail).toContain("kaputt");
+  });
+  it("nur der Wert 1 schaltet ein", () => {
+    for (const v of ["true", "0", "", "yes", " 1"]) {
+      expect(errorPageOptions({ dev: false, switchValue: v }, boom).debug).toBe(false);
+    }
+  });
+});
+
+describe("renderErrorPage im Debug-Modus", () => {
+  it("zeigt die Ursache, nennt den Schalter und warnt vor öffentlicher Sichtbarkeit, aber nicht das Terminal", () => {
+    const html = renderErrorPage({ debug: true, detail: "Error: SUPABASE_URL fehlt" });
+    expect(html).toContain("SUPABASE_URL fehlt");
+    expect(html).toContain("SHOW_ERROR_DETAILS");
+    expect(html).toContain("öffentlich");
+    expect(html).not.toContain("Terminal");
+  });
+  it("ohne dev und debug nie Details", () => {
+    expect(renderErrorPage({ detail: "geheim" })).not.toContain("geheim");
   });
 });
 

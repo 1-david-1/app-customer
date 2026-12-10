@@ -23,14 +23,25 @@ export function describeError(error: unknown): string {
 }
 
 /**
- * Notfall-Seite des Servers, wenn beim Aufbau einer Seite ein Fehler passiert.
- * Im Entwicklungsmodus (dev) zeigt sie zusätzlich die Ursache (detail); im Betrieb nie.
+ * Optionen für die Notfall-Seite. Details (Ursache) gibt es nur in der Entwicklung (dev) oder, wenn im Betrieb
+ * bewusst die Umgebungsvariable SHOW_ERROR_DETAILS=1 gesetzt wurde (debug). Sonst nie.
  */
-export function renderErrorPage(opts: { dev?: boolean; detail?: string } = {}): string {
-  const devHint = opts.dev
-    ? `<p class="hint">Entwicklungsmodus: Die Ursache steht hier und im Terminal, in dem <code>npm run dev</code> läuft.</p>` +
-      (opts.detail ? `<pre class="detail">${escapeHtml(opts.detail)}</pre>` : "")
-    : "";
+export function errorPageOptions(
+  env: { dev: boolean; switchValue: string | undefined },
+  error: unknown,
+): { dev: boolean; debug: boolean; detail?: string } {
+  const debug = !env.dev && env.switchValue === "1";
+  return env.dev || debug ? { dev: env.dev, debug, detail: describeError(error) } : { dev: env.dev, debug };
+}
+
+/** Notfall-Seite des Servers, wenn beim Aufbau einer Seite ein Fehler passiert. */
+export function renderErrorPage(opts: { dev?: boolean; debug?: boolean; detail?: string } = {}): string {
+  const hint = opts.dev
+    ? `<p class="hint">Entwicklungsmodus: Die Ursache steht hier und im Terminal, in dem <code>npm run dev</code> läuft.</p>`
+    : opts.debug
+      ? `<p class="hint">Fehlerdetails sind eingeschaltet (SHOW_ERROR_DETAILS=1) und öffentlich sichtbar. Nach der Fehlersuche bitte wieder ausschalten.</p>`
+      : "";
+  const devHint = hint + ((opts.dev || opts.debug) && opts.detail ? `<pre class="detail">${escapeHtml(opts.detail)}</pre>` : "");
   return `<!doctype html>
 <html lang="de">
   <head>

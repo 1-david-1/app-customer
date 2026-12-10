@@ -10,6 +10,21 @@ type Env = Record<string, string | undefined>;
 const PLACEHOLDER = /your[_-]?(project|key|secret|service|api)|placeholder|^<.*>$|^ein-langes-zufaelliges-geheimnis$/i;
 const URL_LABEL = "SUPABASE_URL (oder VITE_SUPABASE_URL)";
 
+/**
+ * Fasst Laufzeit-Variablen (process.env) und beim Bauen eingesetzte VITE_-Werte zusammen. Der Server fällt auf die
+ * VITE_-Werte zurück; ohne diese Zusammenführung würde die Prüfung sie fälschlich als fehlend melden.
+ * Laufzeit-Werte haben Vorrang.
+ */
+export function mergeBuildEnv(runtime: Env, build: Env | undefined): Env {
+  const out: Env = {};
+  for (const key of ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"]) {
+    const value = build?.[key];
+    if (value !== undefined) out[key] = value;
+  }
+  for (const [key, value] of Object.entries(runtime)) if (value !== undefined) out[key] = value;
+  return out;
+}
+
 const blank = (v: string | undefined) => v === undefined || v.trim() === "";
 
 export function checkEnv(env: Env): EnvReport {

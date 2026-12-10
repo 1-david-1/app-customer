@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkEnv, describeEnvProblems } from "@/lib/server/env-check";
+import { checkEnv, describeEnvProblems, mergeBuildEnv } from "@/lib/server/env-check";
 
 const good = {
   VITE_SUPABASE_URL: "https://abcdefgh.supabase.co",
@@ -51,3 +51,20 @@ describe("checkEnv", () => {
     expect(text).toContain(".env");
   });
 });
+
+describe("mergeBuildEnv", () => {
+  it("ergänzt beim Bauen eingesetzte VITE_-Werte, damit sie nicht fälschlich als fehlend gelten", () => {
+    const merged = mergeBuildEnv(
+      { SUPABASE_SERVICE_ROLE_KEY: "sb_secret_abcdefghijklmnopqrstuvwxyz123456" },
+      { VITE_SUPABASE_URL: "https://abcdefgh.supabase.co", VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abcdefghijklmnopqrstuvwxyz123456" },
+    );
+    expect(checkEnv(merged).missing).toEqual([]);
+  });
+  it("Laufzeit-Variablen haben Vorrang", () => {
+    expect(mergeBuildEnv({ VITE_SUPABASE_URL: "laufzeit" }, { VITE_SUPABASE_URL: "build" }).VITE_SUPABASE_URL).toBe("laufzeit");
+  });
+  it("leere Eingaben werfen nicht", () => {
+    expect(mergeBuildEnv({}, undefined)).toEqual({});
+  });
+});
+

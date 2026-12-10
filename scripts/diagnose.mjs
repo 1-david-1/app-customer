@@ -65,6 +65,11 @@ export function nodeVersionOk(version) {
   return (major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22;
 }
 
+/** Gerade Hauptversionen sind Langzeitversionen (LTS), ungerade (z. B. 25) nur kurz unterstützt. */
+export function isLtsNode(version) {
+  return Number(String(version).split(".")[0]) % 2 === 0;
+}
+
 const unescapeHtml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 /** Die Ursache, die die Notfall-Seite im Entwicklungsmodus anzeigt (oder null). */
@@ -138,8 +143,10 @@ export async function main(argv = process.argv.slice(2)) {
 
   section("1. Programme und Dateien");
   const node = process.versions.node;
-  if (nodeVersionOk(node)) say("OK", `Node ${node}`);
-  else problem(`Node ${node} ist zu alt`, "Node 22 (ab 22.12) oder 20 (ab 20.19) installieren, dann npm install erneut ausführen.");
+  if (nodeVersionOk(node)) {
+    say("OK", `Node ${node}`);
+    if (!isLtsNode(node)) say("HINWEIS", `Node ${node} ist keine Langzeitversion (LTS). Macht npm install oder npm run dev Probleme: Node 22 LTS von nodejs.org installieren.`);
+  } else problem(`Node ${node} ist zu alt`, "Node 22 (ab 22.12) oder 20 (ab 20.19) installieren, dann npm install erneut ausführen.");
   for (const [file, hint] of [
     ["package.json", "Der Befehl muss im Projektordner ausgeführt werden (dort, wo package.json liegt)."],
     ["node_modules/vite", "npm install ausführen."],

@@ -63,6 +63,16 @@ describe("nodeVersionOk", () => {
   });
 });
 
+describe("isLtsNode", () => {
+  it("gerade Hauptversionen sind Langzeitversionen, ungerade nicht", async () => {
+    const { isLtsNode } = await load();
+    expect(isLtsNode("22.12.0")).toBe(true);
+    expect(isLtsNode("20.19.0")).toBe(true);
+    expect(isLtsNode("25.2.1")).toBe(false);
+    expect(isLtsNode("23.1.0")).toBe(false);
+  });
+});
+
 describe("Seiten beurteilen", () => {
   it("erkennt die deutsche Notfall-Seite und liest die Ursache aus", async () => {
     const { classifyPage } = await load();
