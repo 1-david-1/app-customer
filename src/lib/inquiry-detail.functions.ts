@@ -36,7 +36,7 @@ const INQUIRY_COLUMNS =
 
 export const getInquiry = createServerFn({ method: "GET" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Anfrage-ID");
     return { id };
@@ -102,7 +102,7 @@ export const getInquiry = createServerFn({ method: "GET" })
 
 export const addNote = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateNote(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -130,7 +130,7 @@ export const addNote = createServerFn({ method: "POST" })
  */
 export const sendReply = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateReply(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -175,7 +175,7 @@ export const sendReply = createServerFn({ method: "POST" })
 /** Antwort des Kunden von Hand in den Verlauf eintragen (E-Mail-Antworten kommen bei der Firma an, nicht in der App). */
 export const addCustomerReply = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateNote(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -202,7 +202,7 @@ export const addCustomerReply = createServerFn({ method: "POST" })
 
 export const createManualInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => data)
+  .validator((data: unknown) => data)
   .handler(async ({ data, context }) => {
     const { handleManualInquiry } = await import("@/lib/server/manual.server");
     return handleManualInquiry(context.supabase as never, context.companyId, data);

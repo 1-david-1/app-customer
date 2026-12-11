@@ -25,7 +25,7 @@ export const listCompanies = createServerFn({ method: "GET" })
 
 export const createCompany = createServerFn({ method: "POST" })
   .middleware([requireOperatorAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = (data ?? {}) as { name?: unknown; adminEmail?: unknown };
     return { name: String(r.name ?? ""), adminEmail: String(r.adminEmail ?? "") };
   })
@@ -45,7 +45,7 @@ export const createCompany = createServerFn({ method: "POST" })
 
 export const setCompanyStatus = createServerFn({ method: "POST" })
   .middleware([requireOperatorAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = (data ?? {}) as { companyId?: unknown; status?: unknown };
     if (!isUuid(r.companyId)) throw new Error("Ungültige Firma");
     if (r.status !== "active" && r.status !== "suspended") throw new Error("Ungültiger Status");

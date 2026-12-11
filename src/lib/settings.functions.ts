@@ -64,7 +64,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
 
 export const updateCompanySettings = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateCompanySettings(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -104,7 +104,7 @@ export const listServices = createServerFn({ method: "GET" })
 
 export const saveService = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateService(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -137,7 +137,7 @@ export const saveService = createServerFn({ method: "POST" })
 
 export const deleteService = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Leistung");
     return { id };

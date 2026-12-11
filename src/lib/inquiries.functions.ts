@@ -29,7 +29,7 @@ const LIST_COLUMNS =
 /** Anfragen eines Fachs, neueste zuerst. Zusätzlich die eingestellte Überfälligkeits-Grenze der Firma. */
 export const listInquiries = createServerFn({ method: "GET" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseBucket)
+  .validator(parseBucket)
   .handler(async ({ data, context }): Promise<{ items: InquiryListItem[]; overdueHours: number }> => {
     const { supabase, companyId } = context;
     let query = supabase.from("inquiries").select(LIST_COLUMNS).eq("company_id", companyId);
@@ -77,7 +77,7 @@ export const getInboxCounts = createServerFn({ method: "GET" })
 
 export const setInquiryStatus = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const status = (data as { status?: unknown } | null)?.status;
     if (!INQUIRY_STATUSES.includes(status as InquiryStatus)) throw new Error("Ungültiger Status");
     return { ...parseId(data), status: status as InquiryStatus };
@@ -117,7 +117,7 @@ async function mark(
 
 export const archiveInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseId)
+  .validator(parseId)
   .handler(async ({ data, context }) => {
     await mark(context, data.id, { archived_at: new Date().toISOString() }, "archived", (q) => q.is("deleted_at", null));
     return { ok: true as const };
@@ -125,7 +125,7 @@ export const archiveInquiry = createServerFn({ method: "POST" })
 
 export const trashInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseId)
+  .validator(parseId)
   .handler(async ({ data, context }) => {
     await mark(context, data.id, { deleted_at: new Date().toISOString() }, "trashed");
     return { ok: true as const };
@@ -134,7 +134,7 @@ export const trashInquiry = createServerFn({ method: "POST" })
 /** Holt eine Anfrage aus dem Papierkorb oder aus dem Archiv zurück. */
 export const restoreInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseId)
+  .validator(parseId)
   .handler(async ({ data, context }) => {
     const { supabase, companyId } = context;
     const { data: row } = await supabase
@@ -152,7 +152,7 @@ export const restoreInquiry = createServerFn({ method: "POST" })
 /** Endgültig löschen: nur aus dem Papierkorb, nur durch den Admin, mit Eintrag im Protokoll. */
 export const purgeInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseId)
+  .validator(parseId)
   .handler(async ({ data, context }) => {
     const { supabase, companyId, userId } = context;
     const { data: removed, error } = await supabase
@@ -175,7 +175,7 @@ export const purgeInquiry = createServerFn({ method: "POST" })
 /** Übernimmt eine zur Prüfung markierte Anfrage als echte Anfrage (sie wandert ins Fach „Offen“). */
 export const acceptInquiry = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseId)
+  .validator(parseId)
   .handler(async ({ data, context }) => {
     await mark(context, data.id, { review_state: "ok" }, "review_accepted", (q) => q.eq("review_state", "needs_review"));
     return { ok: true as const };

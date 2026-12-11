@@ -19,7 +19,7 @@ export type PublicCompany = {
 
 /** Öffentliche Angaben für das Formular einer Firma (nur Name, Links, offen/geschlossen, Leistungen). */
 export const getPublicCompany = createServerFn({ method: "GET" })
-  .inputValidator((data: unknown) => ({ slug: parseSlug((data as { slug?: unknown } | null)?.slug) }))
+  .validator((data: unknown) => ({ slug: parseSlug((data as { slug?: unknown } | null)?.slug) }))
   .handler(async ({ data }): Promise<PublicCompany | null> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: company, error } = await supabaseAdmin
@@ -47,7 +47,7 @@ export const getPublicCompany = createServerFn({ method: "GET" })
 
 /** Öffentliche Absendung des Formulars. Antwort „ok“ nur nach erfolgreichem Speichern. */
 export const submitInquiry = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const o = (data ?? {}) as { slug?: unknown; form?: unknown };
     return { slug: parseSlug(o.slug), form: o.form };
   })

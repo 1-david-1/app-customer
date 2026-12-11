@@ -38,7 +38,7 @@ export const listCustomers = createServerFn({ method: "GET" })
 
 export const getCustomer = createServerFn({ method: "GET" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Kunden-ID");
     return { id };

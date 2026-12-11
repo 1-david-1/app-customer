@@ -26,7 +26,7 @@ function parseRange(data: unknown): { from: string; to: string } {
 /** Termine, die im Zeitraum beginnen oder hineinreichen. */
 export const listAppointments = createServerFn({ method: "GET" })
   .middleware([requireCompanyAuth])
-  .inputValidator(parseRange)
+  .validator(parseRange)
   .handler(async ({ data, context }): Promise<AppointmentListItem[]> => {
     const { supabase, companyId } = context;
     const { data: rows, error } = await supabase
@@ -56,7 +56,7 @@ export const listAppointments = createServerFn({ method: "GET" })
 /** Legt einen Termin an. Überschneidungen kommen als Warnung (conflicts) zurück. */
 export const createAppointment = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const r = validateAppointment(data);
     if (!r.ok) throw new Error(r.message);
     return r.value;
@@ -71,7 +71,7 @@ export const createAppointment = createServerFn({ method: "POST" })
 
 export const deleteAppointment = createServerFn({ method: "POST" })
   .middleware([requireCompanyAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Termin-ID");
     return { id };
