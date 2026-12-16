@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { getMyCompany, type MyCompany } from "@/lib/company.functions";
 import { buildEmbedSnippet, buildFormUrl } from "@/lib/embed";
 import { deleteService, listServices, saveService, updateCompanySettings } from "@/lib/settings.functions";
+import { getWorkspaceSettings, saveWorkspaceSettings } from "@/lib/workspace.functions";
 
 export const Route = createFileRoute("/_authenticated/einstellungen")({
   component: Einstellungen,
@@ -141,6 +142,68 @@ function Services() {
   );
 }
 
+/** Kommunikation mit Kunden und Werte für die Kapazitätsplanung. */
+function WorkspaceForm() {
+  const qc = useQueryClient();
+  const settings = useQuery({ queryKey: ["workspace-settings"], queryFn: () => getWorkspaceSettings() });
+  if (settings.isPending) return <p className="text-sm text-muted-foreground">Wird geladen …</p>;
+  if (settings.isError) return <p role="alert" className="text-sm text-destructive">Die Einstellungen konnten nicht geladen werden.</p>;
+  return (
+    <WorkspaceFields
+      initial={settings.data}
+      onSaved={async () => {
+        await Promise.all([qc.invalidateQueries({ queryKey: ["workspace-settings"] }), qc.invalidateQueries({ queryKey: ["capacity"] })]);
+      }}
+    />
+  );
+}
+
+function WorkspaceFields({ initial, onSaved }: { initial: { messagingEnabled: boolean; avgOrderHours: number; capacityBufferPct: number }; onSaved: () => Promise<void> }) {
+  const [messaging, setMessaging] = useState(initial.messagingEnabled);
+  const [hours, setHours] = useState(String(initial.avgOrderHours).replace(".", ","));
+  const [buffer, setBuffer] = useState(String(initial.capacityBufferPct));
+  const save = useMutation({
+    mutationFn: () => saveWorkspaceSettings({ data: { messagingEnabled: messaging, avgOrderHours: hours, capacityBufferPct: buffer } }),
+    onSuccess: async () => {
+      await onSaved();
+      toast.success("Einstellungen gespeichert.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--primary)]" checked={messaging} onChange={(e) => setMessaging(e.target.checked)} />
+        <span>
+          <span className="block font-medium">Kunden aus der App anschreiben</span>
+          <span className="block text-muted-foreground">
+            Schaltet im Kundenprofil das Formular für Nachrichten ein. Sie gehen per E-Mail an den Kunden, Antworten kommen bei der E-Mail deiner Firma an. Standardmäßig aus.
+          </span>
+        </span>
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="w-hours">Standardaufwand je Auftrag (Stunden)</Label>
+          <Input id="w-hours" inputMode="decimal" required value={hours} onChange={(e) => setHours(e.target.value)} />
+          <p className="text-xs text-muted-foreground">Gilt, wenn bei einem laufenden Auftrag kein Aufwand geschätzt ist. Daraus berechnet die Kapazität, wie viele Aufträge noch passen.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="w-buffer">Puffer (Prozent der Kapazität)</Label>
+          <Input id="w-buffer" inputMode="numeric" required value={buffer} onChange={(e) => setBuffer(e.target.value)} />
+          <p className="text-xs text-muted-foreground">Dieser Anteil bleibt frei für Unvorhergesehenes (0 bis 50).</p>
+        </div>
+      </div>
+      <Button type="submit" disabled={save.isPending}>{save.isPending ? "Wird gespeichert …" : "Speichern"}</Button>
+    </form>
+  );
+}
+
 function FormLinks({ slug }: { slug: string }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const url = buildFormUrl(origin, slug);
@@ -184,6 +247,10 @@ function Einstellungen() {
       <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="s-firma">
         <h2 id="s-firma" className="mb-3 text-base font-semibold">Firma</h2>
         <CompanyForm company={company.data} />
+      </section>
+      <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="s-arbeit">
+        <h2 id="s-arbeit" className="mb-3 text-base font-semibold">Kommunikation und Kapazität</h2>
+        <WorkspaceForm />
       </section>
       <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="s-leistungen">
         <h2 id="s-leistungen" className="mb-3 text-base font-semibold">Leistungen</h2>

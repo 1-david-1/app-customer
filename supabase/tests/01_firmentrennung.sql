@@ -52,6 +52,8 @@ END $$;
 -- Eine Anfrage darf nicht auf einen Kunden einer anderen Firma zeigen.
 DO $$
 BEGIN
+  -- Der Fremdschlüssel wird erst am Transaktionsende geprüft (Migration 0400); hier sofort prüfen.
+  SET CONSTRAINTS ALL IMMEDIATE;
   BEGIN
     INSERT INTO public.inquiries (company_id, customer_id, reference, description)
     VALUES ('20000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-00000000000b', 'A-2', 'x');

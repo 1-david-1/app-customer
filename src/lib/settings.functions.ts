@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireCompanyAuth } from "@/lib/company-middleware";
+import { requireCompanyPermission } from "@/lib/company-middleware";
 import { averageResponseHours, berlinDayRange, berlinWeekRange, weeklyBuckets } from "@/lib/dashboard-data";
 import { inboxCounts, type InboxCounts } from "@/lib/inbox";
 import { validateCompanySettings, validateService } from "@/lib/settings";
@@ -16,7 +16,7 @@ export type DashboardStats = {
 const NINETY_DAYS_MS = 90 * 86_400_000;
 
 export const getDashboardStats = createServerFn({ method: "GET" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.read")])
   .handler(async ({ context }): Promise<DashboardStats> => {
     const { supabase, companyId } = context;
     const now = new Date();
@@ -63,7 +63,7 @@ export const getDashboardStats = createServerFn({ method: "GET" })
   });
 
 export const updateCompanySettings = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("settings.manage")])
   .validator((data: unknown) => {
     const r = validateCompanySettings(data);
     if (!r.ok) throw new Error(r.message);
@@ -89,7 +89,7 @@ export const updateCompanySettings = createServerFn({ method: "POST" })
 export type ServiceItem = { id: string; name: string; active: boolean };
 
 export const listServices = createServerFn({ method: "GET" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("settings.manage")])
   .handler(async ({ context }): Promise<ServiceItem[]> => {
     const { supabase, companyId } = context;
     const { data, error } = await supabase
@@ -103,7 +103,7 @@ export const listServices = createServerFn({ method: "GET" })
   });
 
 export const saveService = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("settings.manage")])
   .validator((data: unknown) => {
     const r = validateService(data);
     if (!r.ok) throw new Error(r.message);
@@ -136,7 +136,7 @@ export const saveService = createServerFn({ method: "POST" })
   });
 
 export const deleteService = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("settings.manage")])
   .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Leistung");

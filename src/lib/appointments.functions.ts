@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireCompanyAuth } from "@/lib/company-middleware";
+import { requireCompanyPermission } from "@/lib/company-middleware";
 import { validateAppointment } from "@/lib/appointments";
 import { isUuid } from "@/lib/validation";
 
@@ -25,7 +25,7 @@ function parseRange(data: unknown): { from: string; to: string } {
 
 /** Termine, die im Zeitraum beginnen oder hineinreichen. */
 export const listAppointments = createServerFn({ method: "GET" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.read")])
   .validator(parseRange)
   .handler(async ({ data, context }): Promise<AppointmentListItem[]> => {
     const { supabase, companyId } = context;
@@ -55,7 +55,7 @@ export const listAppointments = createServerFn({ method: "GET" })
 
 /** Legt einen Termin an. Überschneidungen kommen als Warnung (conflicts) zurück. */
 export const createAppointment = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => {
     const r = validateAppointment(data);
     if (!r.ok) throw new Error(r.message);
@@ -70,7 +70,7 @@ export const createAppointment = createServerFn({ method: "POST" })
   });
 
 export const deleteAppointment = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Termin-ID");

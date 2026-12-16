@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireCompanyAuth } from "@/lib/company-middleware";
+import { requireCompanyPermission } from "@/lib/company-middleware";
 import { validateNote, validateReply } from "@/lib/inquiry-detail";
 import type { InquiryStatus } from "@/lib/inquiry-types";
 import { isUuid } from "@/lib/validation";
@@ -20,6 +20,7 @@ export type InquiryDetail = {
     archived_at: string | null;
     deleted_at: string | null;
     first_response_at: string | null;
+    estimated_hours: number | null;
     created_at: string;
     customer_id: string;
   };
@@ -32,10 +33,10 @@ export type InquiryDetail = {
 };
 
 const INQUIRY_COLUMNS =
-  "id, reference, status, source, review_state, service_name, description, address_text, postal_code, preferred_period, duplicate_of, archived_at, deleted_at, first_response_at, created_at, customer_id, customer:customers(id, name, email, phone)";
+  "id, reference, status, source, review_state, service_name, description, address_text, postal_code, preferred_period, duplicate_of, archived_at, deleted_at, first_response_at, estimated_hours, created_at, customer_id, customer:customers(id, name, email, phone)";
 
 export const getInquiry = createServerFn({ method: "GET" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.read")])
   .validator((data: unknown) => {
     const id = (data as { id?: unknown } | null)?.id;
     if (!isUuid(id)) throw new Error("Ungültige Anfrage-ID");
@@ -101,7 +102,7 @@ export const getInquiry = createServerFn({ method: "GET" })
   });
 
 export const addNote = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => {
     const r = validateNote(data);
     if (!r.ok) throw new Error(r.message);
@@ -129,7 +130,7 @@ export const addNote = createServerFn({ method: "POST" })
  * Danach wird sofort versucht zu senden. Rückgabe: sent, queued (Wiederholung folgt) oder failed.
  */
 export const sendReply = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => {
     const r = validateReply(data);
     if (!r.ok) throw new Error(r.message);
@@ -174,7 +175,7 @@ export const sendReply = createServerFn({ method: "POST" })
 
 /** Antwort des Kunden von Hand in den Verlauf eintragen (E-Mail-Antworten kommen bei der Firma an, nicht in der App). */
 export const addCustomerReply = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => {
     const r = validateNote(data);
     if (!r.ok) throw new Error(r.message);
@@ -201,7 +202,7 @@ export const addCustomerReply = createServerFn({ method: "POST" })
   });
 
 export const createManualInquiry = createServerFn({ method: "POST" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("orders.write")])
   .validator((data: unknown) => data)
   .handler(async ({ data, context }) => {
     const { handleManualInquiry } = await import("@/lib/server/manual.server");

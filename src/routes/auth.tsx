@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { clientConfigProblem } from "@/lib/client-config";
+import { passwordProblem } from "@/lib/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-/** Anmeldung, „Passwort vergessen“ und Passwort setzen nach Einladung. Es gibt keine offene Registrierung. */
+/** Anmeldung, „Passwort vergessen“ und Passwort setzen nach einem Link. Es gibt keine offene Registrierung. */
 function AuthPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -60,8 +61,9 @@ function AuthPage() {
         if (error) setError("Die E-Mail konnte nicht gesendet werden. Bitte versuche es später noch einmal.");
         else setInfo("Wenn die Adresse bekannt ist, haben wir dir einen Link zum Zurücksetzen geschickt.");
       } else {
-        if (password.length < 10) {
-          setError("Das Passwort muss mindestens 10 Zeichen lang sein.");
+        const problem = passwordProblem(password);
+        if (problem) {
+          setError(problem);
         } else {
           const { error } = await supabase.auth.updateUser({ password });
           if (error) setError("Das Passwort konnte nicht gespeichert werden. Bitte versuche es noch einmal.");
@@ -142,7 +144,7 @@ function AuthPage() {
         )}
         {mode === "login" && (
           <p className="text-center text-xs text-muted-foreground">
-            Der Zugang erfolgt nur per Einladung des Betreibers.
+            Den Zugang richtet der Admin ein. Beim ersten Login legst du ein eigenes Passwort fest.
           </p>
         )}
       </form>

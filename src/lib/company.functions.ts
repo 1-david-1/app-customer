@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireCompanyAuth } from "@/lib/company-middleware";
+import { requireCompanyPermission } from "@/lib/company-middleware";
 
 export type MyCompany = {
   companyId: string;
@@ -11,9 +11,9 @@ export type MyCompany = {
   overdueHours: number;
 };
 
-/** Daten der eigenen Firma des angemeldeten Admins. */
+/** Daten der eigenen Firma des angemeldeten Firmenbenutzers. */
 export const getMyCompany = createServerFn({ method: "GET" })
-  .middleware([requireCompanyAuth])
+  .middleware([requireCompanyPermission("company.read")])
   .handler(async ({ context }): Promise<MyCompany> => {
     const { supabase, companyId } = context;
     const { data, error } = await supabase

@@ -51,3 +51,32 @@ export function validateService(raw: unknown): Validation<ServiceInput> {
     value: { ...(isUuid(r.id) ? { id: r.id } : {}), name, active: r.active !== false },
   };
 }
+
+export type WorkspaceSettings = { messagingEnabled: boolean; avgOrderHours: number; capacityBufferPct: number };
+
+/** Einstellungen für Kapazität und Kommunikation. */
+export function validateWorkspaceSettings(raw: unknown): Validation<WorkspaceSettings> {
+  if (typeof raw !== "object" || raw === null) return fail("Bitte fülle die Einstellungen aus.");
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? Number(v.replace(",", ".")) : v);
+  const hours = num(r.avgOrderHours);
+  if (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0 || hours > 1000) {
+    return fail("Der Standardaufwand je Auftrag muss zwischen 0,1 und 1000 Stunden liegen.");
+  }
+  const buffer = num(r.capacityBufferPct);
+  if (typeof buffer !== "number" || !Number.isInteger(buffer) || buffer < 0 || buffer > 50) {
+    return fail("Der Puffer muss eine ganze Zahl von 0 bis 50 Prozent sein.");
+  }
+  return {
+    ok: true,
+    value: { messagingEnabled: r.messagingEnabled === true, avgOrderHours: Math.round(hours * 10) / 10, capacityBufferPct: buffer },
+  };
+}
+
+/** Geschätzter Aufwand eines Auftrags in Stunden; leer = nicht geschätzt. */
+export function validateEstimatedHours(raw: unknown): Validation<number | null> {
+  if (raw === null || raw === undefined || raw === "") return { ok: true, value: null };
+  const n = typeof raw === "string" ? Number(raw.replace(",", ".")) : raw;
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0 || n > 1000) return fail("Der Aufwand muss zwischen 0,1 und 1000 Stunden liegen.");
+  return { ok: true, value: Math.round(n * 10) / 10 };
+}

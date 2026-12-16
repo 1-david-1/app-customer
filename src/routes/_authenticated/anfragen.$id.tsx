@@ -18,6 +18,7 @@ import {
   setInquiryStatus,
   trashInquiry,
 } from "@/lib/inquiries.functions";
+import { setEstimatedHours } from "@/lib/capacity.functions";
 import { addCustomerReply, addNote, getInquiry, sendReply } from "@/lib/inquiry-detail.functions";
 import { describeEvent } from "@/lib/inquiry-detail";
 import { NEXT_STEP_DE, STATUS_LABEL_DE, canTransition } from "@/lib/inquiry-status";
@@ -287,6 +288,8 @@ function AnfrageDetail() {
             <p className="mt-2 text-sm text-muted-foreground">{NEXT_STEP_DE[inquiry.status]}</p>
           </section>
 
+          <EstimateSection key={`${inquiry.id}-${inquiry.estimated_hours}`} inquiryId={inquiry.id} value={inquiry.estimated_hours} disabled={inTrash} onSaved={refresh} />
+
           <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="sec-kunde">
             <h2 id="sec-kunde" className="mb-3 text-base font-semibold">Kunde</h2>
             {customer ? (
@@ -363,5 +366,38 @@ function AnfrageDetail() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Geschätzter Aufwand in Stunden: Grundlage der Kapazitätsplanung. Leer = Standardaufwand der Firma. */
+function EstimateSection({ inquiryId, value, disabled, onSaved }: { inquiryId: string; value: number | null; disabled: boolean; onSaved: () => Promise<unknown> | void }) {
+  const qc = useQueryClient();
+  const initial = value === null ? "" : String(value).replace(".", ",");
+  const [text, setText] = useState(initial);
+  const save = useMutation({
+    mutationFn: () => setEstimatedHours({ data: { inquiryId, hours: text } }),
+    onSuccess: async () => {
+      await Promise.all([onSaved(), qc.invalidateQueries({ queryKey: ["capacity"] }), qc.invalidateQueries({ queryKey: ["committed-orders"] })]);
+      toast.success("Aufwand gespeichert.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="sec-aufwand">
+      <h2 id="sec-aufwand" className="mb-3 text-base font-semibold">Geschätzter Aufwand</h2>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Label htmlFor="estimate" className="sr-only">Geschätzter Aufwand in Stunden</Label>
+        <Input id="estimate" inputMode="decimal" className="w-24 text-right" placeholder="Std." disabled={disabled} value={text} onChange={(e) => setText(e.target.value)} />
+        <span className="text-sm text-muted-foreground">Std.</span>
+        <Button type="submit" size="sm" variant="outline" disabled={disabled || save.isPending || text.trim() === initial}>Speichern</Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">Fließt in die <Link to="/kapazitaet" className="underline">Kapazität</Link> ein, sobald der Auftrag angenommen ist.</p>
+    </section>
   );
 }
