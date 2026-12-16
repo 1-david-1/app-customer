@@ -54,6 +54,9 @@ function AuthPage() {
       if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) setError("E-Mail oder Passwort stimmt nicht.");
+        // Nach der Anmeldung prüft die Seite noch Zugang und Firma. Das dauert einen Moment: Bis die Übersicht
+        // da ist, bleibt der Button gesperrt und zeigt „Wird angemeldet …“, damit niemand ein zweites Mal klickt.
+        else await navigate({ to: "/dashboard" });
       } else if (mode === "forgot") {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/auth?passwort=neu`,
@@ -129,7 +132,15 @@ function AuthPage() {
         {info && <p role="status" className="text-sm text-muted-foreground">{info}</p>}
 
         <Button type="submit" className="w-full" disabled={busy || linkExpired}>
-          {mode === "login" ? "Anmelden" : mode === "forgot" ? "Link senden" : "Passwort speichern"}
+          {busy
+            ? mode === "login"
+              ? "Wird angemeldet …"
+              : "Bitte warten …"
+            : mode === "login"
+              ? "Anmelden"
+              : mode === "forgot"
+                ? "Link senden"
+                : "Passwort speichern"}
         </Button>
 
         {mode === "login" && (

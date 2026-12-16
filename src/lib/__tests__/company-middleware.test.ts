@@ -5,6 +5,7 @@ import {
   NoCompanyError,
   PasswordChangeRequiredError,
   normalizeMembershipRows,
+  operatorRedirect,
   resolveMembership,
   type MembershipRow,
 } from "../company-membership";
@@ -86,5 +87,20 @@ describe("Routen", () => {
   });
   it("keine offene Registrierung", () => {
     expect(readFileSync("src/routes/auth.tsx", "utf8")).not.toContain("signUp(");
+  });
+});
+
+describe("operatorRedirect (Plattform-Admin ohne Firma)", () => {
+  it("schickt den Admin von jeder Firmenseite in den Admin-Bereich", () => {
+    for (const path of ["/dashboard", "/kunden", "/finanzen", "/posteingang", "/einstellungen", "/anfragen/neu"]) {
+      expect(operatorRedirect(path)).toBe("/operator");
+    }
+  });
+  it("lässt den Admin im Admin-Bereich (keine Endlos-Weiterleitung)", () => {
+    expect(operatorRedirect("/operator")).toBeNull();
+    expect(operatorRedirect("/operator/firmen")).toBeNull();
+  });
+  it("hält ähnlich beginnende Pfade nicht für den Admin-Bereich", () => {
+    expect(operatorRedirect("/operatorx")).toBe("/operator");
   });
 });

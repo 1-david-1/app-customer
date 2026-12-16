@@ -5,6 +5,7 @@ import {
   CompanySuspendedError,
   NoCompanyError,
   normalizeMembershipRows,
+  operatorRedirect,
   resolveMembership,
 } from "@/lib/company-membership";
 import type { CompanyRole } from "@/lib/rbac";
@@ -18,12 +19,13 @@ export const Route = createFileRoute("/_authenticated")({
     if (error || !data.user) throw redirect({ to: "/auth" });
 
     // Admin der Plattform (ohne eigene Firma) dürfen in den Admin-Bereich.
-    const { data: operatorRow } = await supabase.from("platform_operators").select("user_id").maybeSingle();
+    // Beide Abfragen sind unabhängig voneinander und laufen deshalb gleichzeitig: Das spart nach der Anmeldung
+    // eine Wartezeit (vorher liefen sie nacheinander, und bis dahin zeigte die Seite nichts an).
+    const [{ data: operatorRow }, { data: rows, error: membershipError }] = await Promise.all([
+      supabase.from("platform_operators").select("user_id").maybeSingle(),
+      supabase.from("company_members").select("company_id, role, must_change_password, companies(status)"),
+    ]);
     const isOperator = !!operatorRow;
-
-    const { data: rows, error: membershipError } = await supabase
-      .from("company_members")
-      .select("company_id, role, must_change_password, companies(status)");
     if (membershipError) throw membershipError;
     const members = normalizeMembershipRows(rows);
 
@@ -41,6 +43,10 @@ export const Route = createFileRoute("/_authenticated")({
       return { user: data.user, isOperator, companyId, role: role as CompanyRole | null, mustChangePassword: false };
     } catch (e) {
       if (e instanceof NoCompanyError && isOperator) {
+        // Der Admin hat keine Firma: Firmenseiten (z. B. die Übersicht) gibt es für ihn nicht. Statt sie ins Leere
+        // laden zu lassen, geht er sofort in den Admin-Bereich.
+        const target = operatorRedirect(location.pathname);
+        if (target) throw redirect({ to: target });
         return { user: data.user, isOperator, companyId: null, role: null as CompanyRole | null, mustChangePassword: false };
       }
       if (e instanceof NoCompanyError) throw redirect({ to: "/kein-zugang", search: { grund: "keine-firma" } });

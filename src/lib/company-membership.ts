@@ -70,3 +70,16 @@ export function normalizeMembershipRows(data: unknown): MembershipRow[] {
   }
   return out;
 }
+
+/** Startseite des Plattform-Admins (ohne eigene Firma). */
+export const OPERATOR_HOME = "/operator" as const;
+
+/**
+ * Der Plattform-Admin hat keine Firma. Alle Firmenseiten (Übersicht, Kunden, Finanzen …) laden für ihn nur Daten,
+ * die es nicht gibt: die Abfragen scheitern und die Seite wirkt nach der Anmeldung wie endloses Laden.
+ * Liefert das Ziel, wohin er umgeleitet werden muss, oder null, wenn er schon im Admin-Bereich ist.
+ */
+export function operatorRedirect(pathname: string): typeof OPERATOR_HOME | null {
+  const inAdminArea = pathname === OPERATOR_HOME || pathname.startsWith(`${OPERATOR_HOME}/`);
+  return inAdminArea ? null : OPERATOR_HOME;
+}
